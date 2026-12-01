@@ -1970,7 +1970,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
               renderedBlock = (
                 <figure className="article-inline-image" key={block.key}>
                   <img src={block.src} alt={block.alt || ""} />
-                  {isComparisonArticle && block.alt ? <figcaption>{block.alt}</figcaption> : null}
+                  {isComparisonArticle && block.alt && article.slug !== "future-motion-antic-vs-jasion-poki-wheelie-assist-mini-bike-ew0ofdk1-we" ? <figcaption>{block.alt}</figcaption> : null}
                 </figure>
               );
             } else {
