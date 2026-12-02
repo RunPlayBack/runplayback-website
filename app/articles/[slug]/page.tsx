@@ -1747,7 +1747,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
     currentArticleIndex >= 0 ? articles[currentArticleIndex + 1] : null;
   const relatedArticles = getRelatedArticles(article, articles);
   const articleCategory = getArticleCategory(article);
-  const isNewsArticle = article.categorySlug === "news";
+  const isNewsArticle = /lyric vinyl/i.test(article.title);
   const articleUrl = `https://runplayback.com/articles/${article.slug}`;
   const plainArticleText = getPlainArticleText(article.content);
   const articleVideos = article.videos.length
@@ -1950,14 +1950,16 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
       />
       <article className={`legacy-page${article.slug === "lyric-vinyl-electric-cafe-racer" ? " article-lyric-vinyl-page" : ""}`}>
         <div className="page-kicker article-kicker">
-          <span>{isVersusArticle(article) ? "Versus" : isComparisonArticle ? "Buying Guide" : isNewsArticle ? "News" : "Review"}</span>
+          <span>{isVersusArticle(article) ? "Versus" : isComparisonArticle ? "Buying Guide" : isNewsArticle ? "Product Announcement" : "Review"}</span>
         </div>
-        <Link
-          className="article-kicker-category"
-          href={`/articles/categories/${articleCategory.slug}`}
-        >
-          {articleCategory.label}
-        </Link>
+        {!isNewsArticle && (
+          <Link
+            className="article-kicker-category"
+            href={`/articles/categories/${articleCategory.slug}`}
+          >
+            {articleCategory.label}
+          </Link>
+        )}
         {comparisonSourceImages.length >= 2 ? (
           <div className="versus-hero-images" aria-label="Compared product images">
             {comparisonSourceImages.map((sourceArticle) => (
