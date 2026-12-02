@@ -751,6 +751,12 @@ button {
   }
 }
 
+.article-lyric-vinyl-content .article-inline-image-paired {
+  display: block;
+  margin: 34px 0;
+  width: 100%;
+}
+
 .article-related-section {
   border-top: 2px solid var(--line);
   margin-top: 42px;
