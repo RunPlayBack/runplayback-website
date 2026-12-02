@@ -580,11 +580,10 @@ button {
 }
 
 .article-lyric-vinyl-page .hero-image {
-  left: 50%;
-  max-width: none;
-  position: relative;
-  transform: translateX(-50%);
-  width: min(820px, calc(100vw - 40px));
+  aspect-ratio: auto;
+  height: auto;
+  max-width: 100%;
+  width: 100%;
 }
 
 .versus-hero-images {
