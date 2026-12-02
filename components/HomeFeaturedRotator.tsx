@@ -15,17 +15,26 @@ function getArticleVideoStillImages(article: PublicArticle) {
   const imageMatches = Array.from(
     article.content.matchAll(/!\[([^\]]*)]\((https?:\/\/[^)\s]+)[^)]*\)/g),
   );
-  const images = imageMatches
+  const videoStillImages = imageMatches
     .filter((match) => {
       const alt = match[1]?.toLowerCase() || "";
       const imageUrl = match[2] || "";
 
       return alt.startsWith("video still") || imageUrl.includes("/article-stills/");
     })
-    .map((match) => match[2]);
-  const uniqueImages = Array.from(new Set(images));
+    .map((match) => match[2])
+    .filter(Boolean);
 
-  return uniqueImages.filter(Boolean).slice(0, 3);
+  if (videoStillImages.length) {
+    return Array.from(new Set(videoStillImages)).slice(0, 3);
+  }
+
+  const articleImages = [
+    article.featuredImageUrl,
+    ...imageMatches.map((match) => match[2]),
+  ].filter(Boolean);
+
+  return Array.from(new Set(articleImages)).slice(0, 3);
 }
 
 export function HomeFeaturedRotator({
@@ -120,7 +129,7 @@ export function HomeFeaturedRotator({
               {featuredArticleImages.map((imageUrl, index) => (
                 <img
                   src={imageUrl}
-                  alt={`${featuredArticle.title} review image ${index + 1}`}
+                  alt={`${featuredArticle.title} image ${index + 1}`}
                   key={imageUrl}
                 />
               ))}
