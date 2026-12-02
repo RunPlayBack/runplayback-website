@@ -859,9 +859,24 @@ function getPlainArticleText(content: string) {
 }
 
 function getArticleKeywords(article: {
+  categorySlug?: string | null;
   title: string;
   video: { title: string } | null;
 }) {
+  if (article.categorySlug === "news" && /lyric vinyl/i.test(article.title)) {
+    return [
+      "Lyric Cycles",
+      "Lyric Vinyl",
+      "Lyric Voodoo",
+      "Electric Motorcycle",
+      "Electric Café Racer",
+      "Electric Mobility",
+      "Product Announcement",
+      "E-Moto",
+      "Motorcycle News",
+    ];
+  }
+
   const source = `${article.title} ${article.video?.title || ""}`.toLowerCase();
   const keywords = [
     "RunPlayBack",
