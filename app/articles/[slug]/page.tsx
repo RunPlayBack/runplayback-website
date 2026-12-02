@@ -28,10 +28,11 @@ type ArticleBlock = {
   className?: string;
   href?: string;
   key: string;
+  rows?: string[][];
   sourceTitle?: string;
   src?: string;
   text: string;
-  type: "heading" | "image" | "list" | "paragraph";
+  type: "heading" | "image" | "list" | "paragraph" | "table";
 };
 
 type SharePlatform = "email" | "facebook" | "threads" | "x";
@@ -1061,8 +1062,10 @@ function buildArticleBlocks(
   youtubeVideoId = "",
   inlineLinks: Array<{ label: string; url: string }> = [],
   explicitHeadingsOnly = false,
+  allowMultipleProductImages = false,
 ): ArticleBlock[] {
   const blocks: ArticleBlock[] = [];
+  const consumedTableLines = new Set<number>();
   let activeHeading = "";
   let hasSeenMerchLink = false;
   let shouldSkipSection = false;
@@ -1075,7 +1078,7 @@ function buildArticleBlocks(
   lines.forEach((line, index) => {
     const trimmed = removeSourceReviewParentheticals(line.trim());
 
-    if (!trimmed) {
+    if (!trimmed || consumedTableLines.has(index)) {
       return;
     }
 
@@ -1113,6 +1116,32 @@ function buildArticleBlocks(
     const headingMatch = trimmed.match(/^#{1,6}\s+(.+)$/);
     const imageMatch = trimmed.match(/^!\[([^\]]*)\]\((https?:\/\/[^)]+)\)$/);
     const listMatch = trimmed.match(/^[-*]\s+(.+)$/);
+    if (trimmed.startsWith("|") && lines[index + 1]?.trim().startsWith("|")) {
+      const rawRows: string[] = [];
+      let tableEnd = index;
+
+      while (tableEnd < lines.length && lines[tableEnd].trim().startsWith("|")) {
+        rawRows.push(lines[tableEnd].trim());
+        if (tableEnd > index) consumedTableLines.add(tableEnd);
+        tableEnd += 1;
+      }
+
+      const rows = rawRows
+        .filter((row) => !/^\|?\s*:?-{3,}/.test(row.replace(/\|/g, "")))
+        .map((row) =>
+          row.replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim()),
+        );
+
+      if (rows.length > 1 && !shouldSkipSection) {
+        blocks.push({
+          key: `article-table-${index}`,
+          rows,
+          text: "",
+          type: "table",
+        });
+      }
+      return;
+    }
     const displayLine = headingMatch ? stripMarkdownHeading(trimmed) : trimmed;
     const isGeneratedLinksLine = activeHeading === "links";
     const isHeading =
@@ -1155,7 +1184,7 @@ function buildArticleBlocks(
       );
       const isVideoStill = isVideoStillImage(imageMatch[1], displayImageUrl);
 
-      if (!isVideoStill && inlineProductImageCount > 0) {
+      if (!isVideoStill && inlineProductImageCount > 0 && !allowMultipleProductImages) {
         return;
       }
 
@@ -1703,6 +1732,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
     currentArticleIndex >= 0 ? articles[currentArticleIndex + 1] : null;
   const relatedArticles = getRelatedArticles(article, articles);
   const articleCategory = getArticleCategory(article);
+  const isNewsArticle = article.categorySlug === "news";
   const articleUrl = `https://runplayback.com/articles/${article.slug}`;
   const plainArticleText = getPlainArticleText(article.content);
   const articleVideos = article.videos.length
@@ -1763,6 +1793,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
     article.video?.youtubeVideoId,
     displayArticleLinks,
     isComparisonArticle,
+    isNewsArticle,
   );
   const articleBlocksWithFallback = isComparisonArticle
     ? rawArticleBlocks
@@ -1904,7 +1935,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
       />
       <article className="legacy-page">
         <div className="page-kicker article-kicker">
-          <span>{isVersusArticle(article) ? "Versus" : isComparisonArticle ? "Buying Guide" : "Review"}</span>
+          <span>{isVersusArticle(article) ? "Versus" : isComparisonArticle ? "Buying Guide" : isNewsArticle ? "News" : "Review"}</span>
         </div>
         <Link
           className="article-kicker-category"
@@ -1921,9 +1952,9 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
             ))}
           </div>
         ) : article.featuredImageUrl ? (
-          <img className="hero-image" src={article.featuredImageUrl} alt="" />
+          <img className="hero-image" src={article.featuredImageUrl} alt={article.title} />
         ) : null}
-        <div className="copy article-content">
+        <div className={`copy article-content${isNewsArticle ? " article-news-content" : ""}`}>
           <h1>{article.title}</h1>
           <p className="article-author">
             Written by <strong>{article.authorName}</strong>
@@ -1966,11 +1997,39 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
                   )}
                 </p>
               );
-            } else if (block.type === "image" && block.src) {
+            } else if (block.type === "table" && block.rows?.length) {
               renderedBlock = (
-                <figure className="article-inline-image" key={block.key}>
+                <div className="article-table-scroll" key={block.key}>
+                  <table className="article-spec-table">
+                    <thead>
+                      <tr>
+                        {block.rows[0].map((cell, cellIndex) => (
+                          <th key={`${block.key}-head-${cellIndex}`} scope="col">{cell}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {block.rows.slice(1).map((row, rowIndex) => (
+                        <tr key={`${block.key}-row-${rowIndex}`}>
+                          {row.map((cell, cellIndex) => (
+                            <td key={`${block.key}-${rowIndex}-${cellIndex}`}>{cell}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            } else if (block.type === "image" && block.src) {
+              const imageHasAdjacentImage =
+                isNewsArticle &&
+                (articleBlocks[index - 1]?.type === "image" || articleBlocks[index + 1]?.type === "image");
+              renderedBlock = (
+                <figure className={`article-inline-image${imageHasAdjacentImage ? " article-inline-image-paired" : ""}`} key={block.key}>
                   <img src={block.src} alt={block.alt || ""} />
-                  {isComparisonArticle && block.alt && article.slug !== "future-motion-antic-vs-jasion-poki-wheelie-assist-mini-bike-ew0ofdk1-we" ? <figcaption>{block.alt}</figcaption> : null}
+                  {isComparisonArticle && block.alt && article.slug !== "future-motion-antic-vs-jasion-poki-wheelie-assist-mini-bike-ew0ofdk1-we" ? (
+                    <figcaption>{block.alt}</figcaption>
+                  ) : null}
                 </figure>
               );
             } else {
@@ -2021,7 +2080,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
           </section>
         ) : null}
         <section className="article-share-section" aria-label="Share this review">
-          <h2 className="section-title">Share This Review</h2>
+          <h2 className="section-title">Share This {isNewsArticle ? "Article" : "Review"}</h2>
           <div className="article-share-links">
             {shareLinks.map((link) => (
               <a
@@ -2036,19 +2095,19 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
             ))}
           </div>
         </section>
-        <nav className="article-navigation" aria-label="Review navigation">
+        <nav className="article-navigation" aria-label={`${isNewsArticle ? "Article" : "Review"} navigation`}>
           <Link
             className="button secondary-button"
             href="/articles"
           >
-            All Reviews
+            {isNewsArticle ? "All Articles" : "All Reviews"}
           </Link>
           {nextArticle ? (
             <Link
               className="button"
               href={`/articles/${nextArticle.slug}`}
             >
-              Next Review
+              {isNewsArticle ? "Next Article" : "Next Review"}
             </Link>
           ) : null}
         </nav>

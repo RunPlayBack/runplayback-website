@@ -12,6 +12,13 @@ export const minimumIndexedCategoryArticles = 3;
 export const articleCategories: ArticleCategory[] = [
   {
     description:
+      "Product announcements, company updates, and news from the electric mobility industry.",
+    label: "News",
+    slug: "news",
+    keywords: ["news", "announcement", "product announcement", "unveils", "launch"],
+  },
+  {
+    description:
       "Electric bike reviews, ride tests, moped-style e-bikes, folding e-bikes, fat tire builds, and commuter EVs.",
     label: "Electric Bikes",
     slug: "electric-bikes",
