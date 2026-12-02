@@ -1948,7 +1948,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
       />
-      <article className="legacy-page">
+      <article className={`legacy-page${article.slug === "lyric-vinyl-electric-cafe-racer" ? " article-lyric-vinyl-page" : ""}`}>
         <div className="page-kicker article-kicker">
           <span>{isVersusArticle(article) ? "Versus" : isComparisonArticle ? "Buying Guide" : isNewsArticle ? "News" : "Review"}</span>
         </div>
