@@ -1969,7 +1969,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
         ) : article.featuredImageUrl ? (
           <img className="hero-image" src={article.featuredImageUrl} alt={article.title} />
         ) : null}
-        <div className={`copy article-content${isNewsArticle ? " article-news-content" : ""}`}>
+        <div className={`copy article-content${isNewsArticle ? " article-news-content" : ""}${article.slug === "lyric-vinyl-electric-cafe-racer" ? " article-lyric-vinyl-content" : ""}`}>
           <h1>{article.title}</h1>
           <p className="article-author">
             Written by <strong>{article.authorName}</strong>
