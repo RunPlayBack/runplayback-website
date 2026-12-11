@@ -137,6 +137,116 @@ function replaceVideoStillUrl(content: string, stillIndex: number, replacementUr
   return lines.join("\n");
 }
 
+function getStillUploadExtension(file: File) {
+  switch (file.type) {
+    case "image/jpeg":
+      return "jpg";
+    case "image/png":
+      return "png";
+    case "image/webp":
+      return "webp";
+    default:
+      return "";
+  }
+}
+
+export async function uploadArticleVideoStill(articleId: string, formData: FormData) {
+  const stillIndex = Number(getString(formData, "stillIndex"));
+  const file = formData.get("imageFile");
+  const supabase = await createClient();
+
+  if (!supabase) {
+    redirect("/admin/login");
+  }
+
+  if (!Number.isInteger(stillIndex) || stillIndex < 0 || stillIndex > 3) {
+    redirectWithError(articleId, new Error("Choose a valid still to replace."));
+  }
+
+  if (!(file instanceof File) || file.size === 0) {
+    redirectWithError(articleId, new Error("Choose an image to upload."));
+  }
+
+  const extension = getStillUploadExtension(file);
+
+  if (!extension) {
+    redirectWithError(articleId, new Error("Upload a JPG, PNG, or WebP image."));
+  }
+
+  if (file.size > 3 * 1024 * 1024) {
+    redirectWithError(articleId, new Error("Upload an image smaller than 3 MB."));
+  }
+
+  const { data: article, error: articleError } = await supabase
+    .from("articles")
+    .select("id,slug,content")
+    .eq("id", articleId)
+    .single<{
+      content: string;
+      id: string;
+      slug: string;
+    }>();
+
+  if (articleError || !article) {
+    redirectWithError(articleId, articleError || new Error("Review not found."));
+  }
+
+  const normalizedName = normalizeFilename(file.name).replace(/\.[a-z0-9]{2,5}$/i, "");
+  const safeName = normalizedName || "custom-image";
+  const objectPath = `custom/${article.id}/still-${stillIndex + 1}-${Date.now()}-${safeName}.${extension}`;
+
+  let replacementUrl = "";
+
+  try {
+    const bytes = await file.arrayBuffer();
+    const adminSupabase = getSupabaseAdminClient();
+    const { error: uploadError } = await adminSupabase.storage
+      .from(getArticleUploadBucket())
+      .upload(objectPath, bytes, {
+        contentType: file.type,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      throw uploadError;
+    }
+
+    const { data } = adminSupabase.storage
+      .from(getArticleUploadBucket())
+      .getPublicUrl(objectPath);
+
+    replacementUrl = data.publicUrl;
+  } catch (error) {
+    redirectWithError(articleId, error);
+  }
+
+  let nextContent = article.content;
+
+  try {
+    nextContent = replaceVideoStillUrl(article.content, stillIndex, replacementUrl);
+  } catch (error) {
+    redirectWithError(articleId, error);
+  }
+
+  const { error } = await supabase
+    .from("articles")
+    .update({
+      content: nextContent,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", article.id);
+
+  if (error) {
+    redirectWithError(articleId, error);
+  }
+
+  revalidatePath("/admin/video-stills");
+  revalidatePath(`/admin/video-stills/${article.id}`);
+  revalidatePath("/articles");
+  revalidatePath(`/articles/${article.slug}`);
+  redirect(addStatusToPath(`/admin/video-stills/${article.id}`, "saved", "1"));
+}
+
 export async function replaceArticleVideoStill(articleId: string, formData: FormData) {
   const stillIndex = Number(getString(formData, "stillIndex"));
   const imageUrl = getString(formData, "imageUrl");

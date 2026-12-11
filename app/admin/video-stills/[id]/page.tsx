@@ -12,6 +12,7 @@ import {
   queueArticleVideoStillRegeneration,
   renameArticleVideoStillFilenames,
   replaceArticleVideoStill,
+  uploadArticleVideoStill,
 } from "../actions";
 
 type VideoStillEditorPageProps = {
@@ -163,6 +164,7 @@ function StillCard({
   still: VideoStill;
 }) {
   const replaceStillWithId = replaceArticleVideoStill.bind(null, articleId);
+  const uploadStillWithId = uploadArticleVideoStill.bind(null, articleId);
   const queueStillWithId = queueArticleVideoStillRegeneration.bind(null, articleId);
 
   return (
@@ -209,6 +211,22 @@ function StillCard({
         </label>
         <button className="button" type="submit">
           Save Still
+        </button>
+      </form>
+      <form action={uploadStillWithId} className="video-still-form">
+        <input name="stillIndex" type="hidden" value={index} />
+        <label>
+          Upload custom image
+          <input
+            accept="image/jpeg,image/png,image/webp"
+            name="imageFile"
+            required
+            type="file"
+          />
+        </label>
+        <p className="meta">JPG, PNG, or WebP. Maximum file size: 3 MB.</p>
+        <button className="button" type="submit">
+          Upload and Replace Still
         </button>
       </form>
     </div>
@@ -333,8 +351,8 @@ export default async function VideoStillEditorPage({
       <div className="admin-card">
         <h2>Replace one still at a time</h2>
         <p>
-          Paste a replacement image URL into the still you want to update. The
-          other stills and the review text will stay unchanged.
+          Paste an image URL or upload a custom image for each still. The other
+          stills and the review text will stay unchanged.
         </p>
         {video?.youtube_video_id ? (
           <p className="meta">YouTube video: {video.youtube_video_id}</p>
